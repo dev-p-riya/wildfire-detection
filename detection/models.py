@@ -8,6 +8,8 @@ class FireEvent(models.Model):
     last_seen = models.DateTimeField()
     hotspot_count = models.PositiveIntegerField()
     max_frp = models.FloatField()
+    priority=models.PositiveSmallIntegerField(default=0)
+    possible_static_source=models.BooleanField(default=False)
 
     def __str__(self):
         return f"Event {self.pk}"

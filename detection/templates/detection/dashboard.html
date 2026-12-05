@@ -13,6 +13,14 @@
   <h1>Wildfire Detection Dashboard</h1>
   <p>{{ total }} events from NASA FIRMS. These are heat detections, not confirmed fires.</p>
   <div id="map"></div>
+    <h2>Top 10 events</h2>
+  <table border="1" cellpadding="6">
+    <tr><th>Event</th><th>Priority</th><th>Hotspots</th><th>Static source?</th></tr>
+    {% for e in top %}
+    <tr><td>{{ e.pk }}</td><td>{{ e.priority }}</td><td>{{ e.hotspot_count }}</td>
+        <td>{{ e.possible_static_source|yesno:"Possible,No" }}</td></tr>
+    {% endfor %}
+  </table>
 
   {{ points|json_script:"points" }}
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -24,9 +32,10 @@
     }).addTo(map);
 
     const points = JSON.parse(document.getElementById("points").textContent);
-    points.forEach(p => {
-      L.circleMarker([p.lat, p.lon], { radius: 5 + p.count, color: "red" })
-        .bindPopup(`Event ${p.id}<br>Hotspots: ${p.count}<br>Peak FRP: ${p.frp} MW`)
+        points.forEach(p => {
+          const color = p.static ? "grey" : p.priority >= 60 ? "red" : p.priority >= 30 ? "orange" : "gold";
+          L.circleMarker([p.lat, p.lon], { radius: 5 + Math.min(p.count, 10), color: color })
+        .bindPopup(`Event ${p.id}<br>Priority: ${p.priority}<br>Hotspots: ${p.count}`)
         .addTo(map);
     });
   </script>

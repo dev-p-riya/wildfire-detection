@@ -31,11 +31,35 @@ def group_hotspots(hotspots):
     return groups
 
 
+def cell(spot):
+    # A grid square roughly 500 m across
+    return (round(spot.latitude / 0.005), round(spot.longitude / 0.005))
+
+
+def find_static_cells(hotspots):
+    days = {}
+    for s in hotspots:
+        days.setdefault(cell(s), set()).add(s.acquired_at.date())
+    return {c for c, seen in days.items() if len(seen) >= 5}
+
+
+def priority_score(group, is_static):
+    heat = min(max(s.frp for s in group) / 50, 1) * 40
+    size = min(len(group) / 10, 1) * 25
+    confidence = sum(s.confidence == "high" for s in group) / len(group) * 20
+    two_satellites = 15 if len({s.satellite for s in group}) > 1 else 0
+    score = round(heat + size + confidence + two_satellites)
+    return min(score, 20) if is_static else score
+
+
 @transaction.atomic
 def rebuild_events():
     FireEvent.objects.all().delete()
-    groups = group_hotspots(Hotspot.objects.all())
+    hotspots = list(Hotspot.objects.all())
+    static_cells = find_static_cells(hotspots)
+    groups = group_hotspots(hotspots)
     for group in groups:
+        is_static = sum(cell(s) in static_cells for s in group) > len(group) / 2
         event = FireEvent.objects.create(
             latitude=sum(s.latitude for s in group) / len(group),
             longitude=sum(s.longitude for s in group) / len(group),
@@ -43,6 +67,8 @@ def rebuild_events():
             last_seen=max(s.acquired_at for s in group),
             hotspot_count=len(group),
             max_frp=max(s.frp for s in group),
+            priority=priority_score(group, is_static),
+            possible_static_source=is_static,
         )
         Hotspot.objects.filter(pk__in=[s.pk for s in group]).update(event=event)
     return len(groups)
