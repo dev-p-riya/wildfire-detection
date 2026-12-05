@@ -129,3 +129,5 @@ MAILERS = {
 
 FIRMS_MAP_KEY = os.getenv("FIRMS_MAP_KEY", "")
 REGION_BBOX = "77.5,28.7,81.1,31.5"
+
+SECURESECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
