@@ -1,6 +1,18 @@
 from django.db import models
 
 
+class FireEvent(models.Model):
+    latitude = models.FloatField()
+    longitude = models.FloatField()
+    first_seen = models.DateTimeField()
+    last_seen = models.DateTimeField()
+    hotspot_count = models.PositiveIntegerField()
+    max_frp = models.FloatField()
+
+    def __str__(self):
+        return f"Event {self.pk}"
+
+
 class Hotspot(models.Model):
     source = models.CharField(max_length=30)
     satellite = models.CharField(max_length=10)
@@ -11,6 +23,7 @@ class Hotspot(models.Model):
     frp = models.FloatField(default=0)
     confidence = models.CharField(max_length=10)
     daynight = models.CharField(max_length=1, blank=True)
+    event = models.ForeignKey(FireEvent, null=True, blank=True, on_delete=models.SET_NULL)
 
     class Meta:
         ordering = ["-acquired_at"]
