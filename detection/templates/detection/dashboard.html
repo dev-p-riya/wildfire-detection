@@ -12,6 +12,9 @@
 <body>
   <h1>Wildfire Detection Dashboard</h1>
   <p>{{ total }} events from NASA FIRMS. These are heat detections, not confirmed fires.</p>
+  <p>Show: <a href="?">All</a> | <a href="?cover=Tree cover">Tree cover</a> |
+     <a href="?cover=Cropland">Cropland</a></p>
+  
   <div id="map"></div>
     <h2>Top 10 events</h2>
   <table border="1" cellpadding="6">
@@ -35,7 +38,7 @@
         points.forEach(p => {
           const color = p.static ? "grey" : p.priority >= 60 ? "red" : p.priority >= 30 ? "orange" : "gold";
           L.circleMarker([p.lat, p.lon], { radius: 5 + Math.min(p.count, 10), color: color })
-        .bindPopup(`Event ${p.id}<br>Priority: ${p.priority}<br>Hotspots: ${p.count}`)
+         .bindPopup(`Event ${p.id}<br>Priority: ${p.priority}<br>Hotspots: ${p.count}<br>Land: ${p.cover}`)
         .addTo(map);
     });
   </script>

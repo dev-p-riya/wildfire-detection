@@ -10,7 +10,7 @@ class FireEvent(models.Model):
     max_frp = models.FloatField()
     priority=models.PositiveSmallIntegerField(default=0)
     possible_static_source=models.BooleanField(default=False)
-
+    land_cover=models.CharField(max_length=20, blank=True)
     def __str__(self):
         return f"Event {self.pk}"
 
