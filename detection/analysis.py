@@ -20,15 +20,26 @@ def is_near(a, b):
 
 
 def group_hotspots(hotspots):
-    groups = []
-    for spot in hotspots:
-        matches = [g for g in groups if any(is_near(spot, other) for other in g)]
-        merged = [spot]
-        for g in matches:
-            merged += g
-            groups.remove(g)
-        groups.append(merged)
-    return groups
+    spots = sorted(hotspots, key=lambda s: s.acquired_at)
+    parent = list(range(len(spots)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i, a in enumerate(spots):
+        for j in range(i + 1, len(spots)):
+            if spots[j].acquired_at - a.acquired_at > timedelta(hours=24):
+                break
+            if is_near(a, spots[j]):
+                parent[find(j)] = find(i)
+
+    groups = {}
+    for i, spot in enumerate(spots):
+        groups.setdefault(find(i), []).append(spot)
+    return list(groups.values())
 
 
 def cell(spot):
