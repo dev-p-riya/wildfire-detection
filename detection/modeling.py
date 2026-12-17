@@ -1,0 +1,59 @@
+import pandas as pd
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.inspection import permutation_importance
+from sklearn.metrics import average_precision_score, roc_auc_score
+
+from .weather import BLOCK
+
+WEATHER_FEATURES = ["temp_max", "rh_min", "wind_max", "rain", "rain_7d", "rain_30d"]
+
+
+def build_table(cells, weather):
+    """Join each cell-day with the weather of its block and add rain totals."""
+    cells = cells.copy()
+    weather = weather.copy()
+    cells["date"] = pd.to_datetime(cells["date"])
+    weather["date"] = pd.to_datetime(weather["date"])
+
+    weather = weather.sort_values(["point_i", "point_j", "date"])
+    rain = weather.groupby(["point_i", "point_j"])["rain"]
+    weather["rain_7d"] = rain.transform(lambda s: s.rolling(7, min_periods=1).sum())
+    weather["rain_30d"] = rain.transform(lambda s: s.rolling(30, min_periods=1).sum())
+
+    cells["point_i"] = cells["cell_i"] // BLOCK
+    cells["point_j"] = cells["cell_j"] // BLOCK
+    data = cells.merge(weather, on=["point_i", "point_j", "date"], how="left")
+    data["day_of_year"] = data["date"].dt.dayofyear
+    covers = pd.get_dummies(data["land_cover"], prefix="cover", dtype=float)
+    return pd.concat([data, covers], axis=1), list(covers.columns)
+
+
+def evaluate(name, train, test, features, write):
+    model = HistGradientBoostingClassifier(class_weight="balanced", random_state=0)
+    model.fit(train[features], train["fire"])
+    scores = model.predict_proba(test[features])[:, 1]
+    top = test.assign(score=scores).nlargest(int(len(test) * 0.1), "score")
+    capture = top["fire"].sum() / test["fire"].sum()
+    write(f"{name}: ROC-AUC {roc_auc_score(test['fire'], scores):.3f}, "
+          f"average precision {average_precision_score(test['fire'], scores):.3f}, "
+          f"fires in top 10% of scores {capture:.0%}")
+    return model
+
+
+def run(cells, weather, split, write):
+    data, cover_columns = build_table(cells, weather)
+    train, test = data[data["date"] < split], data[data["date"] >= split]
+    write(f"Train: {len(train)} rows, fire rate {train['fire'].mean():.1%}")
+    write(f"Test:  {len(test)} rows, fire rate {test['fire'].mean():.1%} "
+          f"(a model with no skill scores about this average precision)")
+
+    base = ["lat", "lon", "day_of_year"] + cover_columns
+    evaluate("Baseline (place, land cover, day of year)", train, test, base, write)
+    full = base + WEATHER_FEATURES
+    model = evaluate("With weather", train, test, full, write)
+
+    result = permutation_importance(model, test[full], test["fire"],
+                                    scoring="average_precision", n_repeats=3, random_state=0)
+    write("Which inputs matter most (drop in average precision when shuffled):")
+    for name, value in sorted(zip(full, result.importances_mean), key=lambda p: -p[1])[:8]:
+        write(f"  {name}: {value:.3f}")
