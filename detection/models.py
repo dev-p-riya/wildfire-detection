@@ -38,3 +38,19 @@ class Hotspot(models.Model):
 
     def __str__(self):
         return f"{self.satellite} {self.acquired_at:%Y-%m-%d %H:%M}"
+
+
+class CellDay(models.Model):
+    cell_i = models.PositiveSmallIntegerField()
+    cell_j = models.PositiveSmallIntegerField()
+    lat = models.FloatField()
+    lon = models.FloatField()
+    date = models.DateField(db_index=True)
+    land_cover = models.CharField(max_length=20)
+    fire = models.BooleanField()
+    hotspots = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["cell_i", "cell_j", "date"], name="unique_cell_day")
+        ]
