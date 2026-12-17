@@ -52,7 +52,7 @@ class Command(BaseCommand):
                 counts[(i, j, when.date())] += 1
 
         # 3. One row per square per day
-        CellDay.objects.all().delete()
+        CellDay.objects.filter(date__gte=start, date__lte=end).delete()
         batch = []
         day = start
         while day <= end:
