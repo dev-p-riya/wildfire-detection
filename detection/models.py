@@ -54,3 +54,16 @@ class CellDay(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["cell_i", "cell_j", "date"], name="unique_cell_day")
         ]
+class WeatherDay(models.Model):
+    point_i = models.PositiveSmallIntegerField()
+    point_j = models.PositiveSmallIntegerField()
+    date = models.DateField(db_index=True)
+    temp_max = models.FloatField(null=True)
+    rh_min = models.FloatField(null=True)
+    wind_max = models.FloatField(null=True)
+    rain = models.FloatField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["point_i", "point_j", "date"], name="unique_weather_day")
+        ]
