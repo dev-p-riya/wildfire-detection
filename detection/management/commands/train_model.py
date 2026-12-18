@@ -8,11 +8,10 @@ SKIP = ["Bare", "Snow and ice", "Moss and lichen"]  # almost never burn
 
 
 class Command(BaseCommand):
-    help = "Train and compare fire risk models"
+    help = "Train fire risk models on some years and test on another"
 
     def add_arguments(self, parser):
-        parser.add_argument("--split", default="2026-01-01",
-                            help="Dates before this train the model, later dates test it")
+        parser.add_argument("--test-year", type=int, default=2026)
 
     def handle(self, *args, **options):
         cells = pd.DataFrame.from_records(
@@ -21,4 +20,4 @@ class Command(BaseCommand):
         weather = pd.DataFrame.from_records(
             WeatherDay.objects.values("point_i", "point_j", "date", "rain",
                                       "temp_max", "rh_min", "wind_max"))
-        modeling.run(cells, weather, pd.Timestamp(options["split"]), self.stdout.write)
+        modeling.run(cells, weather, options["test_year"], self.stdout.write)

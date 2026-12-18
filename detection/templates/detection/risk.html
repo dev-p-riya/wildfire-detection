@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fire risk map</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <style>
+    body { font-family: sans-serif; margin: 16px; }
+    #map { height: 70vh; }
+  </style>
+</head>
+<body>
+  <h1>Predicted fire risk and actual detections</h1>
+  <form method="get">
+    Date: <input type="date" name="date" value="{{ day|date:'Y-m-d' }}" min="2024-01-01" max="2026-06-15">
+    <button type="submit">Show</button>
+  </form>
+  {% if cells %}<p>{{ summary }}</p>
+  {% else %}<p>No risk scores for this date. Pick a day between January and mid-June of 2024, 2025 or 2026.</p>{% endif %}
+  <div id="map"></div>
+  <p>Colour is the predicted risk rank: red = top 10%, orange = top 25%, yellow = top 50%, pale = lower.
+     A <b>black outline</b> means a satellite fire detection really happened in that square that day.
+     Ranks are not probabilities. Each square is about 11 km. Each year was scored by a model
+     trained on the other two years.</p>
+
+  {{ cells|json_script:"cells" }}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    const map = L.map("map").setView([30.1, 79.3], 8);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      referrerPolicy: "strict-origin-when-cross-origin"
+    }).addTo(map);
+
+    const cells = JSON.parse(document.getElementById("cells").textContent);
+    cells.forEach(c => {
+      const color = c.pct >= 90 ? "#cc0000" : c.pct >= 75 ? "#ee7700" : c.pct >= 50 ? "#ffdd00" : "#ffffdd";
+      L.rectangle([[c.lat - 0.05, c.lon - 0.05], [c.lat + 0.05, c.lon + 0.05]], {
+        color: c.fire ? "#000000" : color, weight: c.fire ? 3 : 0,
+        fillColor: color, fillOpacity: 0.5
+      }).bindPopup(`Risk rank: top ${(100 - c.pct).toFixed(0)}%<br>Land: ${c.cover}<br>` +
+                   `Fire detected: ${c.fire ? "yes (" + c.hotspots + " hotspots)" : "no"}`)
+        .addTo(map);
+    });
+  </script>
+</body>
+</html>

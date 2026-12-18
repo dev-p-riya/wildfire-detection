@@ -67,3 +67,22 @@ class WeatherDay(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["point_i", "point_j", "date"], name="unique_weather_day")
         ]
+class RiskScore(models.Model):
+    cell_i = models.PositiveSmallIntegerField()
+    cell_j = models.PositiveSmallIntegerField()
+    date = models.DateField(db_index=True)
+    pct = models.FloatField()  # risk rank 0-100 within its year; not a probability
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["cell_i", "cell_j", "date"], name="unique_risk_score")
+        ]
+
+class LiveHotspot(models.Model):
+    source = models.CharField(max_length=30)
+    satellite = models.CharField(max_length=10)
+    latitude = models.FloatField()
+    longitude = models.FloatField()
+    acquired_at = models.DateTimeField()
+    frp = models.FloatField(default=0)
+    confidence = models.CharField(max_length=10)

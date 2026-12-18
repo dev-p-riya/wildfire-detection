@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Live fire detections</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <style>
+    body { font-family: sans-serif; margin: 16px; }
+    #map { height: 75vh; }
+  </style>
+</head>
+<body>
+  <h1>Current satellite fire detections: India</h1>
+  <p>{{ summary }}</p>
+  <div id="map"></div>
+  <p>Red: 20 MW or more of heat output. Orange: 5 MW or more. Yellow: less. These are heat detections
+     from the NOAA-20 and NOAA-21 satellites, not confirmed fires. They can come from crop residue,
+     industry or other heat sources, and clouds can hide fires. Data: NASA FIRMS.</p>
+
+  {{ points|json_script:"points" }}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    const map = L.map("map", { preferCanvas: true }).setView([22.5, 80], 5);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors | Fire data: NASA FIRMS",
+      referrerPolicy: "strict-origin-when-cross-origin"
+    }).addTo(map);
+
+    const points = JSON.parse(document.getElementById("points").textContent);
+    points.forEach(p => {
+      const color = p.frp >= 20 ? "#cc0000" : p.frp >= 5 ? "#ee7700" : "#e6c200";
+      L.circleMarker([p.lat, p.lon], { radius: 3, color: color, weight: 1, fillOpacity: 0.6 })
+        .bindPopup(`Satellite: ${p.sat}<br>Heat output: ${p.frp} MW<br>` +
+                   `Confidence: ${p.conf}<br>Seen: ${p.when}`)
+        .addTo(map);
+    });
+  </script>
+</body>
+</html>
