@@ -47,18 +47,25 @@ def risk_map(request):
         summary = f"{day:%d %b %Y}: no fire detections in the scored squares."
     return render(request, "detection/risk.html", {"cells": cells, "day": day, "summary": summary})
 
-
 def live_map(request):
-    spots = list(LiveHotspot.objects.all())
+    cover = request.GET.get("cover", "")
+    spots_qs = LiveHotspot.objects.all()
+    counts = list(spots_qs.values_list("land_cover").annotate(n=Count("id")).order_by("-n"))
+    if cover:
+        spots_qs = spots_qs.filter(land_cover=cover)
+    spots = list(spots_qs)
     points = [
         {"lat": s.latitude, "lon": s.longitude, "frp": s.frp, "sat": s.satellite,
-         "conf": s.confidence, "when": s.acquired_at.strftime("%d %b %H:%M UTC")}
+         "conf": s.confidence, "cover": s.land_cover or "not labelled",
+         "when": s.acquired_at.strftime("%d %b %H:%M UTC")}
         for s in spots
     ]
     if spots:
         newest = timezone.localtime(max(s.acquired_at for s in spots))
-        summary = (f"{len(spots)} satellite detections across India. "
+        summary = (f"Showing {len(spots)} satellite detections. "
                    f"The newest was at {newest:%d %b %Y, %H:%M} IST.")
     else:
-        summary = "No live data yet. Run: python manage.py refresh_live"
-    return render(request, "detection/live.html", {"points": points, "summary": summary})
+        summary = "No detections to show. Run: python manage.py refresh_live"
+    cover_summary = " · ".join(f"{name or 'not labelled'}: {n}" for name, n in counts)
+    return render(request, "detection/live.html",
+                  {"points": points, "summary": summary, "cover_summary": cover_summary})

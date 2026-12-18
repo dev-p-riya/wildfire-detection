@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.core.management.base import BaseCommand
-
+from django.core.management import call_command
 from detection import firms
 from detection.models import LiveHotspot
 
@@ -27,3 +27,4 @@ class Command(BaseCommand):
         LiveHotspot.objects.all().delete()
         LiveHotspot.objects.bulk_create(rows, batch_size=2000)
         self.stdout.write(self.style.SUCCESS(f"{len(rows)} live detections saved"))
+        call_command("label_live")

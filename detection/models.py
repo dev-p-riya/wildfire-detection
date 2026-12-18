@@ -86,3 +86,4 @@ class LiveHotspot(models.Model):
     acquired_at = models.DateTimeField()
     frp = models.FloatField(default=0)
     confidence = models.CharField(max_length=10)
+    land_cover = models.CharField(max_length=20, blank=True)

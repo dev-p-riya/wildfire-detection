@@ -12,6 +12,9 @@
 <body>
   <h1>Current satellite fire detections: India</h1>
   <p>{{ summary }}</p>
+    <p>All detections by land cover: {{ cover_summary }}</p>
+  <p>Show: <a href="?">All</a> | <a href="?cover=Tree cover">Tree cover</a> |
+     <a href="?cover=Cropland">Cropland</a> | <a href="?cover=Grassland">Grassland</a></p>
   <div id="map"></div>
   <p>Red: 20 MW or more of heat output. Orange: 5 MW or more. Yellow: less. These are heat detections
      from the NOAA-20 and NOAA-21 satellites, not confirmed fires. They can come from crop residue,
@@ -30,9 +33,9 @@
     points.forEach(p => {
       const color = p.frp >= 20 ? "#cc0000" : p.frp >= 5 ? "#ee7700" : "#e6c200";
       L.circleMarker([p.lat, p.lon], { radius: 3, color: color, weight: 1, fillOpacity: 0.6 })
-        .bindPopup(`Satellite: ${p.sat}<br>Heat output: ${p.frp} MW<br>` +
-                   `Confidence: ${p.conf}<br>Seen: ${p.when}`)
-        .addTo(map);
+      .bindPopup(`Satellite: ${p.sat}<br>Heat output: ${p.frp} MW<br>` +
+                `Land: ${p.cover}<br>Confidence: ${p.conf}<br>Seen: ${p.when}`)
+      .addTo(map);
     });
   </script>
 </body>

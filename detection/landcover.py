@@ -42,7 +42,15 @@ def add_land_cover(events):
     for e in events:
         by_tile.setdefault(tile_name(e.latitude, e.longitude), []).append(e)
     for tile, group in by_tile.items():
-        with rasterio.open(URL.format(tile=tile)) as src:
+        try:
+            src = rasterio.open(URL.format(tile=tile))
+        except rasterio.errors.RasterioIOError:
+            # No map file for this tile (for example, open sea)
+            for e in group:
+                e.land_cover = "Unknown"
+                e.save(update_fields=["land_cover"])
+            continue
+        with src:
             for e in group:
                 e.land_cover = cover_at(src, e.latitude, e.longitude)
                 e.save(update_fields=["land_cover"])
