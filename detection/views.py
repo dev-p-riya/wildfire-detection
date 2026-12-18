@@ -1,10 +1,10 @@
 from datetime import date as date_type
-
+from django.conf import settings
 from django.db.models import Count
 from django.shortcuts import render
 from django.utils import timezone
 
-from .models import CellDay, FireEvent, LiveHotspot, RiskScore
+from .models import CellDay, FireEvent, LiveHotspot, LiveRisk, RiskScore
 
 
 def dashboard(request):
@@ -69,3 +69,34 @@ def live_map(request):
     cover_summary = " · ".join(f"{name or 'not labelled'}: {n}" for name, n in counts)
     return render(request, "detection/live.html",
                   {"points": points, "summary": summary, "cover_summary": cover_summary})
+
+
+
+def risk_now(request):
+    dates = list(LiveRisk.objects.order_by("date").values_list("date", flat=True).distinct())
+    try:
+        day = date_type.fromisoformat(request.GET["date"])
+    except (KeyError, ValueError):
+        day = dates[0] if dates else None
+
+    cells = [
+        {"lat": r.lat, "lon": r.lon, "pct": r.pct, "cover": r.land_cover,
+         "temp": r.temp_max, "rh": r.rh_min, "rain7": r.rain_7d}
+        for r in LiveRisk.objects.filter(date=day)
+    ]
+    west, south, east, north = [float(x) for x in settings.REGION_BBOX.split(",")]
+    detections = [
+        {"lat": h.latitude, "lon": h.longitude}
+        for h in LiveHotspot.objects.filter(latitude__gte=south, latitude__lte=north,
+                                            longitude__gte=west, longitude__lte=east)
+    ]
+    top10 = sum(1 for c in cells if c["pct"] >= 90)
+    top25 = sum(1 for c in cells if 75 <= c["pct"] < 90)
+    if cells:
+        summary = (f"{day:%d %b %Y}: {top10} squares are in the top 10% of past risk and "
+                   f"{top25} more in the top 25%. {len(detections)} satellite detections "
+                   f"in this region in the last two days.")
+    else:
+        summary = "No risk scores yet. Run: python manage.py score_live"
+    return render(request, "detection/risk_now.html",
+                  {"cells": cells, "detections": detections, "dates": dates, "summary": summary})

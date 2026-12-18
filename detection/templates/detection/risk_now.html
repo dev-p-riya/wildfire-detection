@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Current fire risk</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <style>
+    body { font-family: sans-serif; margin: 16px; }
+    #map { height: 70vh; }
+  </style>
+</head>
+<body>
+  <h1>Current fire risk: Uttarakhand region</h1>
+  <p>Forecast day:
+    {% for d in dates %}<a href="?date={{ d|date:'Y-m-d' }}">{{ d|date:"d M" }}</a>{% if not forloop.last %} | {% endif %}{% endfor %}
+  </p>
+  <p>{{ summary }}</p>
+  <div id="map"></div>
+  <p>Colour: red = riskier than 90% of past days, orange = 75%, yellow = 50%, pale = lower. Past days
+     are January to June in 2024, 2025 and 2026, so quiet winter days score low. Black dots are satellite
+     detections in the last two days. Risk comes from a model using the weather forecast, land cover and
+     location. It ranks squares and is not a probability, and it has not been tested on December.
+     Each square is about 11 km.</p>
+
+  {{ cells|json_script:"cells" }}
+  {{ detections|json_script:"detections" }}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    const map = L.map("map").setView([30.1, 79.3], 8);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors | Fire data: NASA FIRMS | Weather: Open-Meteo",
+      referrerPolicy: "strict-origin-when-cross-origin"
+    }).addTo(map);
+
+    const cells = JSON.parse(document.getElementById("cells").textContent);
+    cells.forEach(c => {
+      const color = c.pct >= 90 ? "#cc0000" : c.pct >= 75 ? "#ee7700" : c.pct >= 50 ? "#ffdd00" : "#ffffcc";
+      L.rectangle([[c.lat - 0.05, c.lon - 0.05], [c.lat + 0.05, c.lon + 0.05]], {
+        color: color, weight: 0, fillColor: color, fillOpacity: 0.5
+      }).bindPopup(`Riskier than ${c.pct.toFixed(0)}% of past days<br>Land: ${c.cover}<br>` +
+                   `Max temperature: ${c.temp ?? "n/a"} °C<br>Lowest humidity: ${c.rh ?? "n/a"}%<br>` +
+                   `Rain, last 7 days: ${c.rain7 ?? "n/a"} mm`).addTo(map);
+    });
+
+    const detections = JSON.parse(document.getElementById("detections").textContent);
+    detections.forEach(d => {
+      L.circleMarker([d.lat, d.lon], { radius: 4, color: "#000", weight: 2, fillOpacity: 0.8 }).addTo(map);
+    });
+  </script>
+</body>
+</html>

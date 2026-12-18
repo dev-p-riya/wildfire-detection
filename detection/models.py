@@ -87,3 +87,15 @@ class LiveHotspot(models.Model):
     frp = models.FloatField(default=0)
     confidence = models.CharField(max_length=10)
     land_cover = models.CharField(max_length=20, blank=True)
+
+class LiveRisk(models.Model):
+    cell_i = models.PositiveSmallIntegerField()
+    cell_j = models.PositiveSmallIntegerField()
+    lat = models.FloatField()
+    lon = models.FloatField()
+    land_cover = models.CharField(max_length=20)
+    date = models.DateField(db_index=True)
+    pct = models.FloatField()
+    temp_max = models.FloatField(null=True)
+    rh_min = models.FloatField(null=True)
+    rain_7d = models.FloatField(null=True)

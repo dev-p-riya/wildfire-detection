@@ -2,7 +2,7 @@ import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.inspection import permutation_importance
 from sklearn.metrics import average_precision_score, roc_auc_score
-
+import numpy as np 
 from .weather import BLOCK
 
 WEATHER_FEATURES = ["temp_max", "rh_min", "wind_max", "rain", "rain_7d", "rain_30d"]
@@ -53,6 +53,8 @@ def run(cells, weather, test_year, write):
     base = ["lat", "lon", "day_of_year"] + cover_columns
     evaluate("A. Place, land cover, day of year", train, test, base, write)
     evaluate("B. A + weather", train, test, base + WEATHER_FEATURES, write)
+    no_date = ["lat", "lon"] + cover_columns + WEATHER_FEATURES
+    evaluate("D. Place + land cover + weather (no date)", train, test, no_date, write)
     general = cover_columns + WEATHER_FEATURES
     model = evaluate("C. Weather + land cover only (no place or date)", train, test, general, write)
 
@@ -61,8 +63,6 @@ def run(cells, weather, test_year, write):
     write("Which inputs matter most in model C (drop in average precision when shuffled):")
     for name, value in sorted(zip(general, result.importances_mean), key=lambda p: -p[1])[:8]:
         write(f"  {name}: {value:.3f}")
-
-
 
 
 def score_all_years(cells, weather, write):
@@ -81,3 +81,26 @@ def score_all_years(cells, weather, write):
         parts.append(part)
         write(f"{year}: scored {len(part)} cell-days")
     return pd.concat(parts)
+
+
+
+def live_scores(data, cover_columns, live, write):
+    """Risk percentile (0-100) for live rows.
+
+    The yardstick is made of scores the model gave to years it had NOT been trained on,
+    so 90 means "riskier than 90% of past cell-days".
+    """
+    features = ["lat", "lon"] + cover_columns + WEATHER_FEATURES
+    years = data["date"].dt.year
+    reference = []
+    for year in sorted(int(y) for y in years.unique()):
+        model = HistGradientBoostingClassifier(class_weight="balanced", random_state=0)
+        model.fit(data.loc[years != year, features], data.loc[years != year, "fire"])
+        reference.append(model.predict_proba(data.loc[years == year, features])[:, 1])
+        write(f"Yardstick built for {year}")
+    reference = np.sort(np.concatenate(reference))
+
+    final = HistGradientBoostingClassifier(class_weight="balanced", random_state=0)
+    final.fit(data[features], data["fire"])
+    scores = final.predict_proba(live[features])[:, 1]
+    return np.searchsorted(reference, scores, side="right") / len(reference) * 100
